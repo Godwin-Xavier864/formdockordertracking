@@ -1296,9 +1296,12 @@
       : '—';
 
     const isSelfDelivery = data.shipping_provider === 'self';
-    const provider = isSelfDelivery 
-      ? `Self Delivery ${data.delivery_person_name ? `(Driver: ${data.delivery_person_name})` : ''}` 
-      : (data.shipping_provider === 'shiprocket' ? 'Shiprocket' : (data.shipping_provider === 'delhivery' ? 'Delhivery' : (data.shipping_provider || '—')));
+    const isPostalDelivery = data.shipping_provider === 'postal';
+    const provider = isSelfDelivery
+      ? `Self Delivery ${data.delivery_person_name ? `(Driver: ${data.delivery_person_name})` : ''}`
+      : isPostalDelivery
+        ? 'Indian Postal Service'
+        : (data.shipping_provider === 'shiprocket' ? 'Shiprocket' : (data.shipping_provider === 'delhivery' ? 'Delhivery' : (data.shipping_provider || '—')));
 
     // Timeline construction
     let timelineHTML = '';
@@ -1375,12 +1378,21 @@
       </div>
     ` : '';
 
+    const escHtml = (val) => String(val ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+    const safeTracking = data.tracking_number ? escHtml(data.tracking_number) : '';
+    const safeTrackingJs = data.tracking_number ? String(data.tracking_number).replace(/\\/g, '\\\\').replace(/'/g, "\\'") : '';
+
     const awbRow = data.tracking_number ? `
       <div class="carrier-row">
-        <span class="carrier-label">${ICONS.tag}AWB / Tracking ID</span>
+        <span class="carrier-label">${ICONS.tag}${isPostalDelivery ? 'India Post Tracking ID' : 'AWB / Tracking ID'}</span>
         <span class="carrier-value awb-wrap">
-          <code class="awb-code">${data.tracking_number}</code>
-          <button type="button" class="copy-btn" onclick="copyText('${data.tracking_number}', this, 'Tracking ID copied!')" title="Copy tracking ID">
+          <code class="awb-code">${safeTracking}</code>
+          <button type="button" class="copy-btn" onclick="copyText('${safeTrackingJs}', this, 'Tracking ID copied!')" title="Copy tracking ID">
             ${ICONS.copy}
             <span>Copy</span>
           </button>
@@ -1388,7 +1400,19 @@
       </div>
     ` : '';
 
-    const carrierHTML = (data.tracking_number || data.delivery_person_name || isSelfDelivery)
+    const postalTrackLinkRow = (isPostalDelivery && data.tracking_number) ? `
+      <div class="carrier-row" style="flex-direction: column; align-items: stretch; gap: 8px; padding-top: 10px;">
+        <div style="font-size: 0.78rem; color: #1e40af;">
+          Copy your India Post tracking ID above and paste it on the official Indian Postal Service website to track your parcel.
+        </div>
+        <a href="https://www.indiapost.gov.in/_layouts/15/dop.portal.tracking/trackconsignment.aspx" target="_blank" rel="noopener"
+           style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 14px; border-radius: 8px; background: #1d4ed8; color: #ffffff; font-size: 0.84rem; font-weight: 650; text-decoration: none;">
+          Track on India Post Website &nearr;
+        </a>
+      </div>
+    ` : '';
+
+    const carrierHTML = (data.tracking_number || data.delivery_person_name || isSelfDelivery || isPostalDelivery)
       ? `
         <div class="carrier-box">
           <div class="carrier-title">
@@ -1397,15 +1421,16 @@
           </div>
           <div class="carrier-row">
             <span class="carrier-label">${ICONS.package}Carrier / Provider</span>
-            <span class="carrier-value">${provider}</span>
+            <span class="carrier-value">${escHtml(provider)}</span>
           </div>
           ${driverRow}
           ${awbRow}
           <div class="carrier-row">
             <span class="carrier-label">${ICONS.layers}Delivery Status</span>
-            <span class="carrier-value">${data.tracking_status || (status === 'delivery' ? 'Out for Delivery' : status.toUpperCase())}</span>
+            <span class="carrier-value">${escHtml(data.tracking_status || (status === 'delivery' ? 'Out for Delivery' : status.toUpperCase()))}</span>
           </div>
           ${confirmRow}
+          ${postalTrackLinkRow}
         </div>
       `
       : (status !== 'cancelled' ? `
